@@ -24,6 +24,8 @@ export default defineConfig({
       LOG_LEVEL: 'warn',
       NODE_ENV: 'test',
       PORT: String(PORT),
+      // Keep the dictionary empty (no auto-import), so every word goes to a vote
+      WORDS_FILE: 'data/e2e-no-words.tsv',
     },
     reuseExistingServer: false,
     url: `http://127.0.0.1:${PORT}/api/ping`,

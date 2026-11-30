@@ -1,3 +1,4 @@
+import { GameError } from '../src/game/errors.ts';
 import { isLetter } from '../src/game/letters.ts';
 import { checkPlacement } from '../src/game/rules.ts';
 import { normalizeSettings } from '../src/game/settings.ts';
@@ -31,6 +32,7 @@ export const initGame = (): void => {
 
   const updatePreview = () => {
     ui.preview = null;
+    ui.previewError = null;
     if (
       ui.draft.length === 0 ||
       ui.draft.some((p) => view.rack.find((t) => t.id === p.tileId)?.joker && !p.letter)
@@ -39,8 +41,9 @@ export const initGame = (): void => {
     try {
       const check = checkPlacement(view.board, ui.draft, view.rack, view.settings);
       ui.preview = { score: check.score, words: check.words.map((w) => w.word) };
-    } catch {
+    } catch (err) {
       ui.preview = null;
+      ui.previewError = err instanceof GameError ? err.message : null;
     }
   };
 

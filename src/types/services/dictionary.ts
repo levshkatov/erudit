@@ -6,6 +6,6 @@ export type IDictionaryService = {
   /** Adds normalized valid words, returns how many were new */
   add(words: string[], source: WordSource): Promise<number>;
   has(word: string): boolean;
-  /** Common 7-letter words for the start word */
+  /** Common 6 and 7-letter words for the start word */
   startWords(): string[];
 };

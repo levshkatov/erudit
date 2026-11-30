@@ -133,9 +133,13 @@ export const settingsForm = ({
       'Режим',
       settings.mode,
       [
-        { hint: 'Слова можно ставить вплотную', label: 'Обычный', value: 'normal' },
         {
-          hint: 'Все образованные слова должны быть словами',
+          hint: 'Фишки в разные места и вплотную, все касания — слова',
+          label: 'Обычный',
+          value: 'normal',
+        },
+        {
+          hint: 'Одно слово за ход, пересекает уже выложенные',
           label: 'Кроссворд',
           value: 'crossword',
         },
@@ -149,7 +153,7 @@ export const settingsForm = ({
       settings.startWord,
       [
         { hint: 'Первый ход через центр', label: 'Без', value: false },
-        { hint: '7 букв в центре доски', label: 'Со словом', value: true },
+        { hint: '6–7 букв в центре доски', label: 'Со словом', value: true },
       ],
       editable
     )}

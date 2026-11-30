@@ -17,6 +17,8 @@ export type UiState = {
   mode: UiMode;
   /** Score preview of the draft, null if the draft is not a valid placement */
   preview: { score: number; words: string[] } | null;
+  /** Why the draft is not a valid placement (shown as a hint) */
+  previewError: string | null;
   /** Rack order chosen by the player (tile ids) */
   rackOrder: number[];
   /** The finished-game dialog was closed to look at the board */
@@ -39,6 +41,7 @@ export const initialUiState = (): UiState => ({
   jokerPicker: null,
   mode: 'play',
   preview: null,
+  previewError: null,
   rackOrder: [],
   resultHidden: false,
   selectedTileId: null,

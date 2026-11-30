@@ -5,6 +5,8 @@ export const RACK_SIZE = 7;
 export const MAX_PLAYERS = 2;
 export const MIN_PLAYERS = 2;
 export const VOTE_SECONDS = 30;
+/** The random start word in the center has 6 or 7 letters */
+export const START_WORD_LENGTHS: readonly number[] = [6, 7];
 /** Rejected votes allowed per turn, so a player can't stall the game */
 export const MAX_VOTES_PER_TURN = 2;
 

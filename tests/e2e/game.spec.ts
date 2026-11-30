@@ -150,3 +150,37 @@ test('a stranger sees the game read-only once it started', async ({ browser }) =
   await expect(stranger.getByText('Вы наблюдаете за игрой')).toBeVisible();
   await expect(stranger.locator('[data-rack]')).toHaveCount(0);
 });
+
+for (const mode of ['Обычный', 'Кроссворд'] as const) {
+  test(`tiles in two places at once: ${mode}`, async ({ browser }) => {
+    const players = await setup(browser, async (host) => {
+      await host.getByRole('radio', { name: new RegExp(mode) }).click();
+    });
+    const { first, second } = await start(players);
+    await placeTiles(first, 2); // (7,7) and (7,8)
+    await voteForDraft(first);
+    await second.getByRole('button', { name: 'Засчитать', exact: true }).click();
+    await expect(second.locator('.status')).toContainText('Ваш ход');
+
+    // One tile under the first letter, one above the second: two separate words
+    for (const [row, col] of [
+      [8, 7],
+      [6, 8],
+    ] as const) {
+      await second.locator('[data-rack] .tile').first().click();
+      await cell(second, row, col).click();
+      if (await second.locator('.letter-grid').count()) {
+        await second.locator('[data-action="joker-letter"]').first().click();
+      }
+    }
+    if (mode === 'Обычный') {
+      await expect(second.locator('[data-action="submit"]')).toContainText('+');
+      await voteForDraft(second);
+      await expect(first.locator('.vote-panel')).toBeVisible();
+      await expect(first.locator('.tile.pending')).toHaveCount(2);
+    } else {
+      await expect(second.locator('.actions .hint')).toContainText('в одну линию');
+      await expect(second.locator('[data-action="submit"]')).toBeDisabled();
+    }
+  });
+}

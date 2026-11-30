@@ -144,7 +144,8 @@ const actions = (view: GameView, ui: UiState): SafeHtml => {
       </div>
     </div>`;
   }
-  const canSubmit = myTurn && ui.draft.length > 0 && !ui.busy;
+  // An invalid draft can't be sent: the hint above the buttons says why
+  const canSubmit = myTurn && ui.draft.length > 0 && !ui.busy && !ui.previewError;
   return html`<div class="actions">
     ${
       ui.unknownWords
@@ -176,6 +177,7 @@ const actions = (view: GameView, ui: UiState): SafeHtml => {
         : null
     }
     ${ui.error ? html`<p class="form-error">${ui.error}</p>` : null}
+    ${!ui.error && ui.previewError ? html`<p class="hint">${ui.previewError}</p>` : null}
     <div class="actions-row">
       <button
         class="btn btn-primary btn-submit"

@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
+import { START_WORD_LENGTHS } from '../game/settings.ts';
 import { isWordShape, normalizeWord } from '../game/words.ts';
 import type { IDB } from '../types/container/container.ts';
 import type { ILogger } from '../types/container/logger.ts';
 import type { IDictionaryService, WordSource } from '../types/services/dictionary.ts';
 import { importWordsFile } from './dictionary-import.ts';
-
-const START_WORD_LENGTH = 7;
 
 /** All words live in memory (tens of thousands of short strings, a few MB) */
 export class DictionaryService implements IDictionaryService {
@@ -32,7 +31,7 @@ export class DictionaryService implements IDictionaryService {
     const rows = await db.word.findMany({ select: { common: true, word: true } });
     for (const { common, word } of rows) {
       service.words.add(word);
-      if (common && [...word].length === START_WORD_LENGTH) service.common.push(word);
+      if (common && START_WORD_LENGTHS.includes([...word].length)) service.common.push(word);
     }
     if (rows.length === 0) {
       logger.warn(

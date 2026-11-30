@@ -11,7 +11,7 @@ import type {
 } from '../types/game/state.ts';
 import type { GameView } from '../types/game/view.ts';
 import { createBag, drawTiles } from './bag.ts';
-import { createBoard } from './board.ts';
+import { CENTER, createBoard } from './board.ts';
 import { fail } from './errors.ts';
 import type { Letter } from './letters.ts';
 import { isLetter } from './letters.ts';
@@ -23,6 +23,7 @@ import {
   MAX_VOTES_PER_TURN,
   MIN_PLAYERS,
   normalizeSettings,
+  START_WORD_LENGTHS,
   VOTE_SECONDS,
 } from './settings.ts';
 
@@ -139,12 +140,12 @@ const startTurnTimer = (state: GameState, now: number): void => {
 
 /** Puts a random fitting start word in the center row, taking its tiles from the bag */
 const placeStartWord = (state: GameState, candidates: string[], rng: Random): void => {
-  const LENGTH = 7;
-  const row = 7;
-  const firstCol = 4;
+  const row = CENTER.row;
   for (const word of shuffle([...candidates], rng)) {
     const letters = [...word];
-    if (letters.length !== LENGTH || !letters.every(isLetter)) continue;
+    if (!START_WORD_LENGTHS.includes(letters.length) || !letters.every(isLetter)) continue;
+    // Centered: 7 letters take columns 4..10, 6 letters 4..9; both cover the center
+    const firstCol = CENTER.col - Math.floor(letters.length / 2);
     const picked: Tile[] = [];
     const bag = [...state.bag];
     for (const letter of letters) {
@@ -152,7 +153,7 @@ const placeStartWord = (state: GameState, candidates: string[], rng: Random): vo
       if (index === -1) break;
       picked.push(...bag.splice(index, 1));
     }
-    if (picked.length !== LENGTH) continue;
+    if (picked.length !== letters.length) continue;
 
     state.bag = bag;
     const cells: Cell[] = picked.map((tile, i) => {

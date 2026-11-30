@@ -1,7 +1,7 @@
 import type { GameSettings } from '../types/game/settings.ts';
 import type { Board, BoardTile, Cell, Placement, Tile } from '../types/game/state.ts';
 import type { PlacementCheck } from '../types/game/view.ts';
-import { CENTER, inBounds, isBoardEmpty, premiumAt, sameCell, tileAt } from './board.ts';
+import { cellKey, CENTER, inBounds, isBoardEmpty, premiumAt, sameCell, tileAt } from './board.ts';
 import { fail } from './errors.ts';
 import type { Letter } from './letters.ts';
 import { isLetter, LETTERS } from './letters.ts';
@@ -86,25 +86,15 @@ const scoreWord = (
   return { letters, score: sum * wordMultiplier };
 };
 
-/**
- * Checks geometry and computes the words and score of a move. Does not check the dictionary.
- * Used by the server to validate and by the client to preview the score.
- */
-export const checkPlacement = (
-  board: Board,
-  placements: Placement[],
-  rack: Tile[],
-  settings: Pick<GameSettings, 'allTilesBonus' | 'bonuses' | 'mode'>
-): PlacementCheck => {
-  const tiles = resolveTiles(board, placements, rack);
-  const cells: Cell[] = placements.map(({ col, row }) => ({ col, row }));
+const sameCellIn = (cells: Cell[], cell: Cell): boolean => cells.some((c) => sameCell(c, cell));
 
+/** Crossword: one straight line that crosses or extends what is already on the board */
+const crosswordRuns = (board: Board, next: Board, cells: Cell[]): Cell[][] => {
   const sameRow = cells.every((c) => c.row === cells[0]!.row);
   const sameCol = cells.every((c) => c.col === cells[0]!.col);
-  if (!sameRow && !sameCol) fail('line', 'Фишки должны стоять в одну линию');
-
-  const next: Board = board.map((row) => [...row]);
-  cells.forEach((c, i) => (next[c.row]![c.col] = tiles[i]!));
+  if (!sameRow && !sameCol) {
+    fail('line', 'В «Кроссворде» все фишки хода ставятся в одну линию');
+  }
 
   // Direction of the main word. For a single tile: the longer run (horizontal on a tie).
   let dir: Direction;
@@ -117,32 +107,89 @@ export const checkPlacement = (
 
   // No gaps between placed tiles (existing tiles may fill them)
   const main = runThrough(next, cells[0]!, dir);
-  if (!cells.every((c) => main.some((m) => sameCell(m, c)))) {
+  if (!cells.every((c) => sameCellIn(main, c))) {
     fail('gap', 'Между фишками не должно быть пустых клеток');
   }
+  if (main.length < 2) fail('short', 'Слово должно быть не короче двух букв');
 
   if (isBoardEmpty(board)) {
-    if (!cells.some((c) => sameCell(c, CENTER)))
-      fail('center', 'Первое слово должно пройти через центр');
-  } else {
-    const touches = cells.some((c) =>
-      NEIGHBOURS.some(([dr, dc]) => tileAt(board, { col: c.col + dc, row: c.row + dr }))
-    );
-    if (!touches) fail('detached', 'Слово должно примыкать к уже выложенным');
+    if (!sameCellIn(cells, CENTER)) fail('center', 'Первое слово должно пройти через центр');
+  } else if (main.every((c) => sameCellIn(cells, c))) {
+    // The word only touches others from the side: crosswords don't allow that
+    fail('cross', 'В «Кроссворде» слово должно пересекать или продолжать уже выложенное');
   }
 
-  const wordRuns: Cell[][] = [];
-  if (main.length >= 2) wordRuns.push(main);
-  if (settings.mode === 'crossword') {
-    const cross: Direction = dir === 'horizontal' ? 'vertical' : 'horizontal';
-    for (const c of cells) {
-      const run = runThrough(next, c, cross);
-      if (run.length >= 2) wordRuns.push(run);
+  const cross: Direction = dir === 'horizontal' ? 'vertical' : 'horizontal';
+  const runs = [main];
+  for (const c of cells) {
+    const run = runThrough(next, c, cross);
+    if (run.length >= 2) runs.push(run);
+  }
+  return runs;
+};
+
+/**
+ * Normal: tiles may go to several places at once. Every new tile must be connected to the tiles
+ * already on the board (orthogonally, through occupied cells), and every touch forms a word that
+ * counts: all horizontal and vertical runs through new tiles.
+ */
+const normalRuns = (board: Board, next: Board, cells: Cell[]): Cell[][] => {
+  const first = isBoardEmpty(board);
+  if (first && !sameCellIn(cells, CENTER)) fail('center', 'Первое слово должно пройти через центр');
+
+  // Flood fill from the existing tiles (or from the center on the first move)
+  const seeds: Cell[] = first
+    ? [CENTER]
+    : board.flatMap((row, r) => row.flatMap((t, c) => (t ? [{ col: c, row: r }] : [])));
+  const seen = new Set(seeds.map(cellKey));
+  const queue = [...seeds];
+  while (queue.length) {
+    const cur = queue.pop()!;
+    for (const [dr, dc] of NEIGHBOURS) {
+      const n = { col: cur.col + dc, row: cur.row + dr };
+      if (inBounds(n) && tileAt(next, n) && !seen.has(cellKey(n))) {
+        seen.add(cellKey(n));
+        queue.push(n);
+      }
     }
   }
-  if (wordRuns.length === 0) fail('short', 'Слово должно быть не короче двух букв');
+  if (!cells.every((c) => seen.has(cellKey(c)))) {
+    fail('detached', 'Каждая фишка должна примыкать к словам на доске (по диагонали нельзя)');
+  }
 
-  const words = wordRuns.map((run) => {
+  const runs = new Map<string, Cell[]>();
+  for (const c of cells) {
+    for (const dir of ['horizontal', 'vertical'] as const) {
+      const run = runThrough(next, c, dir);
+      if (run.length >= 2) runs.set(`${dir}:${cellKey(run[0]!)}`, run);
+    }
+  }
+  if (runs.size === 0) fail('short', 'Слово должно быть не короче двух букв');
+  return [...runs.values()];
+};
+
+/**
+ * Checks geometry and computes the words and score of a move. Does not check the dictionary.
+ * Used by the server to validate and by the client to preview the score.
+ * Words are always read straight (left to right, top to bottom): no diagonals, no bends.
+ */
+export const checkPlacement = (
+  board: Board,
+  placements: Placement[],
+  rack: Tile[],
+  settings: Pick<GameSettings, 'allTilesBonus' | 'bonuses' | 'mode'>
+): PlacementCheck => {
+  const tiles = resolveTiles(board, placements, rack);
+  const cells: Cell[] = placements.map(({ col, row }) => ({ col, row }));
+  const next: Board = board.map((row) => [...row]);
+  cells.forEach((c, i) => (next[c.row]![c.col] = tiles[i]!));
+
+  const runs =
+    settings.mode === 'crossword'
+      ? crosswordRuns(board, next, cells)
+      : normalRuns(board, next, cells);
+
+  const words = runs.map((run) => {
     const { letters, score } = scoreWord(next, run, cells, settings.bonuses);
     return { cells: run, letters, score, word: letters.join('') };
   });

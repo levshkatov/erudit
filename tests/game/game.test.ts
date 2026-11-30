@@ -59,6 +59,21 @@ describe('lobby', () => {
     expectError(() => joinGame(state, 'u3', 'Вера'), 'started');
   });
 
+  it('places a 6-letter start word centered over the middle cell', () => {
+    const state = createGame({
+      hostName: 'Аня',
+      id: 'g',
+      now: 0,
+      settings: { startWord: true },
+      userId: 'u1',
+    });
+    joinGame(state, 'u2', 'Боря');
+    startGame(state, 'u1', { ...ctx(), startWords: ['ворота'] });
+    assert.equal(state.startWord?.word, 'ворота');
+    assert.equal(boardWord(state.board, 7, 4, 6), 'ворота');
+    assert.ok(state.board[7]![7], 'covers the center');
+  });
+
   it('deals 7 tiles, places the start word from the bag', () => {
     const state = startedGame({ startWord: true });
     assert.equal(state.startWord?.word, 'трактор');
