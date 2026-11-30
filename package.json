@@ -1,0 +1,56 @@
+{
+  "name": "erudit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Online Erudit (Russian word game) for playing with friends",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
+    "prisma": "^7.10.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-import-x": "^4.18.1",
+    "pino-pretty": "^13.2.0",
+    "prettier": "^3.10.1",
+    "prettier-plugin-sort-members": "^0.2.6",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true
+  },
+  "scripts": {
+    "dev": "node --watch-path=src --watch-preserve-output src/main.ts",
+    "dev:client": "node scripts/build-client.ts --watch",
+    "build": "prisma generate && node scripts/build-client.ts",
+    "start": "prisma migrate deploy && node src/main.ts",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p client",
+    "lint": "eslint . && npm run typecheck && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test \"tests/game/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "migrate": "prisma migrate dev",
+    "dict:build": "node scripts/dictionary/build.ts",
+    "dict:import": "node scripts/import-dictionary.ts",
+    "postinstall": "prisma generate"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: erudit:latest
+    container_name: erudit
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: file:/app/data/erudit.db
+    # Only on localhost: the host's reverse proxy is the single entry point
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - ./data:/app/data
+    mem_limit: 300m

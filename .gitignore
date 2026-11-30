@@ -1,0 +1,15 @@
+node_modules/
+src/generated/
+public/app.js
+public/app.js.map
+data/
+.env
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.playwright-mcp/
+test-results/
+playwright-report/
+CLAUDE.local.md
+.DS_Store

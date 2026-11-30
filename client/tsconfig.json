@@ -1,0 +1,10 @@
+{
+  // Browser client, bundled by esbuild. May import shared code from src/game, src/types, src/utils.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["./", "../src/game", "../src/types", "../src/utils", "../src/views"],
+  "exclude": []
+}

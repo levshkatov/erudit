@@ -1,0 +1,37 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Dictionary of allowed words (normalized: lowercase, ё -> е)
+model Word {
+  word      String   @id
+  /// Well-known word, may be used as the random start word
+  common    Boolean  @default(false)
+  /// Where the word came from: import | vote | admin
+  source    String
+  createdAt DateTime @default(now())
+
+  @@index([common])
+}
+
+/// A game with its full engine state (src/types/game) serialized as JSON
+model Game {
+  id         String    @id
+  /// lobby | playing | finished
+  status     String
+  state      Json
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  finishedAt DateTime?
+
+  @@index([status])
+}

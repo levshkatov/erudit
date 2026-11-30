@@ -1,0 +1,10 @@
+node_modules/
+src/generated/
+public/app.js
+public/app.js.map
+data/
+prisma/migrations/
+package-lock.json
+.playwright-mcp/
+test-results/
+playwright-report/

@@ -1,0 +1,19 @@
+export const GAME_MODES = ['normal', 'crossword'] as const;
+/** normal: words may touch side by side, only the main word counts; crossword: every formed word counts */
+export type GameMode = (typeof GAME_MODES)[number];
+
+export const ALL_TILES_BONUSES = [0, 15] as const;
+export type AllTilesBonus = (typeof ALL_TILES_BONUSES)[number];
+
+export type GameSettings = {
+  /** Bonus points for placing all 7 rack tiles in one move (0 = off) */
+  allTilesBonus: AllTilesBonus;
+  /** Premium squares (letter/word multipliers) on the board */
+  bonuses: boolean;
+  jokers: boolean;
+  mode: GameMode;
+  /** A random 7-letter word is placed in the center before the first move */
+  startWord: boolean;
+  /** Seconds per turn, null = no limit */
+  turnSeconds: number | null;
+};

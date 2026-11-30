@@ -1,0 +1,8 @@
+{
+  "singleQuote": true,
+  "trailingComma": "es5",
+  "tabWidth": 2,
+  "printWidth": 100,
+  "plugins": ["prettier-plugin-sort-members", "@ianvs/prettier-plugin-sort-imports"],
+  "sortMembersAlphabetically": true
+}
