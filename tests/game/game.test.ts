@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { drawTiles, isConsonantTile, isVowelTile } from '../../src/game/bag.ts';
+import { createBoard } from '../../src/game/board.ts';
 import { GameError } from '../../src/game/errors.ts';
 import {
   cancelVote,
@@ -20,6 +21,7 @@ import {
 } from '../../src/game/game.ts';
 import { ALPHABET, JOKER_COUNT, LETTERS } from '../../src/game/letters.ts';
 import { seededRandom } from '../../src/game/random.ts';
+import { checkPlacement, playedWords } from '../../src/game/rules.ts';
 import { boardWord, ctx, setRack, startedGame, tiles, word } from './helpers.ts';
 
 const expectError = (fn: () => unknown, code: string) =>
@@ -93,6 +95,34 @@ describe('turns', () => {
     assert.equal(state.players[0]!.rack.length, 7);
     assert.equal(state.currentPlayer, 1);
     expectError(() => passTurn(state, 'u1', ctx()), 'not_your_turn');
+  });
+
+  it('rejects a word played in an earlier move, by any player', () => {
+    const state = startedGame({ startWord: true });
+    // the start word ТРАКТОР lies in row 7, cols 4..10
+    const r1 = setRack(state, 0, 'ок');
+    assert.ok(placeTiles(state, 'u1', word(r1, 'ок', 8, 4, 'v'), ctx()).ok); // ТОК down from Т
+    const r2 = setRack(state, 1, 'окир');
+    expectError(() => placeTiles(state, 'u2', word(r2, 'ок', 8, 8, 'v'), ctx()), 'repeat');
+    expectError(
+      () =>
+        requestVote(state, 'u2', word(r2, 'ок', 8, 8, 'v'), false, ctx({ isWord: () => false })),
+      'repeat'
+    );
+    assert.ok(placeTiles(state, 'u2', word(r2, 'ир', 8, 8, 'v'), ctx()).ok); // ТИР is new
+  });
+
+  it('knows the played words, the start word included', () => {
+    const state = startedGame({ startWord: true });
+    const rack = setRack(state, 0, 'ок');
+    placeTiles(state, 'u1', word(rack, 'ок', 8, 4, 'v'), ctx());
+    assert.deepEqual([...playedWords(state.moves, 'трактор')].sort(), ['ток', 'трактор']);
+    const empty = createBoard();
+    const kot = tiles('кот');
+    expectError(
+      () => checkPlacement(empty, word(kot, 'кот', 7, 6), kot, state.settings, new Set(['кот'])),
+      'repeat'
+    );
   });
 
   it('reports unknown words without changing the state', () => {

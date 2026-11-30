@@ -10,6 +10,7 @@ import {
   timeoutTurn,
   viewFor,
 } from '../game/game.ts';
+import { playedWords } from '../game/rules.ts';
 import type { IDB } from '../types/container/container.ts';
 import type { ILogger } from '../types/container/logger.ts';
 import type { BotDecision, BotLevel } from '../types/game/bot.ts';
@@ -249,6 +250,7 @@ export class GameService implements IGameService {
           bagCount: state.bag.length,
           board: state.board,
           level,
+          played: [...playedWords(state.moves, state.startWord?.word ?? null)],
           rack: player.rack,
           settings: state.settings,
           timeLimitMs: BOT_SEARCH_MS[level],

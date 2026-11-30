@@ -1,6 +1,6 @@
 import { GameError } from '../src/game/errors.ts';
 import { isLetter } from '../src/game/letters.ts';
-import { checkPlacement } from '../src/game/rules.ts';
+import { checkPlacement, playedWords } from '../src/game/rules.ts';
 import { normalizeSettings } from '../src/game/settings.ts';
 import type { GameSettings } from '../src/types/game/settings.ts';
 import type { Placement } from '../src/types/game/state.ts';
@@ -40,7 +40,8 @@ export const initGame = (): void => {
     )
       return;
     try {
-      const check = checkPlacement(view.board, ui.draft, view.rack, view.settings);
+      const played = playedWords(view.moves, view.startWord);
+      const check = checkPlacement(view.board, ui.draft, view.rack, view.settings, played);
       ui.preview = { score: check.score, words: check.words.map((w) => w.word) };
     } catch (err) {
       ui.preview = null;
@@ -67,6 +68,7 @@ export const initGame = (): void => {
 
   const draftChanged = () => {
     ui.unknownWords = null;
+    ui.addToDictionary = false;
     ui.error = null;
     updatePreview();
   };
@@ -128,6 +130,7 @@ export const initGame = (): void => {
     if (wasMyTurn && !myTurn() && !view.vote) {
       ui.draft = [];
       ui.unknownWords = null;
+      ui.addToDictionary = false;
       ui.mode = 'play';
     }
     reconcile();

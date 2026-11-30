@@ -18,7 +18,7 @@ import type { Letter } from './letters.ts';
 import { isLetter } from './letters.ts';
 import type { Random } from './random.ts';
 import { shuffle } from './random.ts';
-import { checkPlacement } from './rules.ts';
+import { checkPlacement, playedWords } from './rules.ts';
 import {
   MAX_PLAYERS,
   MAX_VOTES_PER_TURN,
@@ -242,6 +242,15 @@ const logMove = (
   return full;
 };
 
+const checkMove = (state: GameState, player: Player, placements: Placement[]) =>
+  checkPlacement(
+    state.board,
+    placements,
+    player.rack,
+    state.settings,
+    playedWords(state.moves, state.startWord?.word ?? null)
+  );
+
 const applyPlacement = (
   state: GameState,
   player: Player,
@@ -249,7 +258,7 @@ const applyPlacement = (
   ctx: Ctx,
   voted: boolean
 ): Move => {
-  const check = checkPlacement(state.board, placements, player.rack, state.settings);
+  const check = checkMove(state, player, placements);
   for (const p of placements) {
     const tile = player.rack.find((t) => t.id === p.tileId)!;
     state.board[p.row]![p.col] = {
@@ -285,7 +294,7 @@ export const placeTiles = (
   ctx: Ctx
 ): PlaceResult => {
   const player = requireTurn(state, userId);
-  const check = checkPlacement(state.board, placements, player.rack, state.settings);
+  const check = checkMove(state, player, placements);
   const unknownWords = [...new Set(check.words.map((w) => w.word).filter((w) => !ctx.isWord(w)))];
   if (unknownWords.length > 0) return { ok: false, unknownWords };
   return { move: applyPlacement(state, player, placements, ctx, false), ok: true };
@@ -304,7 +313,7 @@ export const requestVote = (
   }
   if (state.turnVotes >= MAX_VOTES_PER_TURN)
     fail('votes_limit', 'Голосований в этом ходу больше нельзя');
-  const check = checkPlacement(state.board, placements, player.rack, state.settings);
+  const check = checkMove(state, player, placements);
   const words = [...new Set(check.words.map((w) => w.word).filter((w) => !ctx.isWord(w)))];
   if (words.length === 0) fail('no_unknown', 'Все слова есть в словаре, голосование не нужно');
 

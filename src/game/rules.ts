@@ -1,5 +1,5 @@
 import type { GameSettings } from '../types/game/settings.ts';
-import type { Board, BoardTile, Cell, Placement, Tile } from '../types/game/state.ts';
+import type { Board, BoardTile, Cell, Move, Placement, Tile } from '../types/game/state.ts';
 import type { PlacementCheck } from '../types/game/view.ts';
 import { cellKey, CENTER, inBounds, isBoardEmpty, premiumAt, sameCell, tileAt } from './board.ts';
 import { fail } from './errors.ts';
@@ -168,16 +168,25 @@ const normalRuns = (board: Board, next: Board, cells: Cell[]): Cell[][] => {
   return [...runs.values()];
 };
 
+/** Words already played in the game (the start word and the words of every move) */
+export const playedWords = (moves: Move[], startWord: string | null): Set<string> => {
+  const words = new Set<string>(startWord ? [startWord] : []);
+  for (const m of moves) for (const w of m.words) words.add(w.word);
+  return words;
+};
+
 /**
  * Checks geometry and computes the words and score of a move. Does not check the dictionary.
  * Used by the server to validate and by the client to preview the score.
  * Words are always read straight (left to right, top to bottom): no diagonals, no bends.
+ * A word played in an earlier move can't be played again (the same word twice in one move is ok).
  */
 export const checkPlacement = (
   board: Board,
   placements: Placement[],
   rack: Tile[],
-  settings: Pick<GameSettings, 'allTilesBonus' | 'bonuses' | 'mode'>
+  settings: Pick<GameSettings, 'allTilesBonus' | 'bonuses' | 'mode'>,
+  played: ReadonlySet<string> = new Set()
 ): PlacementCheck => {
   const tiles = resolveTiles(board, placements, rack);
   const cells: Cell[] = placements.map(({ col, row }) => ({ col, row }));
@@ -193,6 +202,8 @@ export const checkPlacement = (
     const { letters, score } = scoreWord(next, run, cells, settings.bonuses);
     return { cells: run, letters, score, word: letters.join('') };
   });
+  const repeated = words.find((w) => played.has(w.word));
+  if (repeated) fail('repeat', `Слово «${repeated.word.toUpperCase()}» уже было в этой партии`);
   const allTiles = placements.length === RACK_SIZE ? settings.allTilesBonus : 0;
   return { cells, score: words.reduce((s, w) => s + w.score, 0) + allTiles, words };
 };

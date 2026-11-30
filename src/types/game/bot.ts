@@ -20,6 +20,8 @@ export type BotRequest = {
   bagCount: number;
   board: Board;
   level: BotLevel;
+  /** Words already played in the game: they can't be played again */
+  played: string[];
   rack: Tile[];
   settings: Pick<GameSettings, 'allTilesBonus' | 'bonuses' | 'mode'>;
   /** Time budget for the search, ms */

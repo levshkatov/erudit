@@ -104,11 +104,12 @@ export const decide = (req: BotRequest, trie: Trie, rng: Random): BotDecision =>
     }
   );
 
+  const played = new Set(req.played);
   const candidates: Candidate[] = [];
   for (const tiles of generated) {
     const { leave, placements } = toPlacements(tiles, req.rack);
     try {
-      const check = checkPlacement(req.board, placements, req.rack, req.settings);
+      const check = checkPlacement(req.board, placements, req.rack, req.settings, played);
       candidates.push({
         jokers: tiles.filter((t) => t.joker).length,
         leave,

@@ -63,6 +63,7 @@ const validate = (board: Board, letters: string, mode: GameMode) => {
     bagCount: 50,
     board,
     level: 'hard',
+    played: [],
     rack,
     settings: { allTilesBonus: 15, bonuses: true, mode },
     timeLimitMs: 5000,
@@ -144,6 +145,7 @@ describe('bot strategy', () => {
       bagCount,
       board,
       level,
+      played: [],
       rack: tiles(letters),
       settings: { allTilesBonus: 15, bonuses: true, mode: 'crossword' },
       timeLimitMs: 2000,
@@ -156,6 +158,15 @@ describe('bot strategy', () => {
       const decision = decide(request(level, 'итсналн', 3), trie, seededRandom(3));
       assert.equal(decision.type, 'place', level);
     }
+  });
+
+  it('never repeats a word played earlier in the game', () => {
+    const req = { ...request('hard', 'итсналн', 3), played: ['кит', 'тик', 'сто', 'стол'] };
+    const decision = decide(req, trie, seededRandom(3));
+    assert.equal(decision.type, 'place');
+    if (decision.type !== 'place') return;
+    const check = checkPlacement(req.board, decision.placements, req.rack, req.settings);
+    for (const w of check.words) assert.ok(!req.played.includes(w.word), w.word);
   });
 
   it('exchanges or passes when there is no move', () => {
