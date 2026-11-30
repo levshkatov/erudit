@@ -1,4 +1,5 @@
 import type { Letter } from '../../game/letters.ts';
+import type { BotLevel } from './bot.ts';
 import type { GameSettings } from './settings.ts';
 import type { Board, Cell, GameResult, GameStatus, Move, Placement, Tile } from './state.ts';
 
@@ -33,6 +34,7 @@ export type GameView = {
 };
 
 export type PlayerView = {
+  bot: BotLevel | null;
   connected: boolean;
   id: string;
   name: string;

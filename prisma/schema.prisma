@@ -16,6 +16,8 @@ model Word {
   word      String   @id
   /// Well-known word, may be used as the random start word
   common    Boolean  @default(false)
+  /// Known to an ordinary player: computer players only use these
+  known     Boolean  @default(false)
   /// Where the word came from: import | vote | admin
   source    String
   createdAt DateTime @default(now())

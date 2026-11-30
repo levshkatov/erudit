@@ -10,6 +10,7 @@ import type { GameView } from '../src/types/game/view.ts';
 import type { Notice } from '../src/types/services/games.ts';
 import { formatClock, gameApp, orderedRack } from '../src/views/game.ts';
 import { errorText, post } from './api.ts';
+import { nextPhrase } from './bot-phrases.ts';
 import { $, actionTarget, copyText, pageData, showToast } from './dom.ts';
 import type { DropTarget } from './drag.ts';
 import { enableDrag } from './drag.ts';
@@ -74,9 +75,25 @@ export const initGame = (): void => {
 
   let drag: { isDragging: () => boolean } | null = null;
 
+  let botPhrase: string | null = null;
+  const showBotPhrase = () => {
+    const el = $('[data-bot-phrase]', app);
+    if (el && botPhrase) el.textContent = botPhrase;
+  };
+  // While the computer thinks, a new phrase every couple of seconds
+  setInterval(() => {
+    if (!$('[data-bot-phrase]', app)) return;
+    botPhrase = nextPhrase(botPhrase);
+    showBotPhrase();
+  }, 1700);
+
   const render = () => {
     if (drag?.isDragging()) return; // re-rendering would kill the dragged element
     app.innerHTML = gameApp(view, ui, data.inviteUrl).toString();
+    if ($('[data-bot-phrase]', app)) {
+      botPhrase ??= nextPhrase(null);
+      showBotPhrase();
+    } else botPhrase = null;
     const share = $<HTMLButtonElement>('[data-share]', app);
     if (share && typeof navigator.share === 'function') share.hidden = false;
     document.title = view.status === 'playing' && myTurn() ? 'Ваш ход · Эрудит' : 'Эрудит';

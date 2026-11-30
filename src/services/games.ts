@@ -1,9 +1,21 @@
 import type { Ctx, VoteResult } from '../game/game.ts';
-import { castVote, createGame, resolveVote, timeoutTurn, viewFor } from '../game/game.ts';
+import {
+  addBot,
+  applyBotDecision,
+  castVote,
+  createGame,
+  currentPlayer,
+  resolveVote,
+  startGame,
+  timeoutTurn,
+  viewFor,
+} from '../game/game.ts';
 import type { IDB } from '../types/container/container.ts';
 import type { ILogger } from '../types/container/logger.ts';
+import type { BotDecision, BotLevel } from '../types/game/bot.ts';
 import type { GameState } from '../types/game/state.ts';
 import type { GameView } from '../types/game/view.ts';
+import type { IBotService } from '../types/services/bot.ts';
 import type { IDictionaryService } from '../types/services/dictionary.ts';
 import type { IGameService, Notice, Subscriber } from '../types/services/games.ts';
 import { HttpError } from '../utils/http-error.ts';
@@ -19,19 +31,27 @@ type Entry = {
 };
 
 const HEARTBEAT_MS = 20_000;
+/** The computer always "thinks" at least this long, so its move doesn't appear instantly */
+const BOT_THINK_MS = 5_000;
+/** Search time budget per level: the easy bot doesn't need to look far */
+const BOT_SEARCH_MS: Record<BotLevel, number> = { easy: 800, hard: 3_000, medium: 1_500 };
 const UNLOAD_IDLE_MS = 2 * 60 * 60 * 1000;
 const GAME_ID_LENGTH = 6;
 /** setTimeout can't take more than ~24.8 days */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export class GameService implements IGameService {
+  private readonly bot: IBotService;
+  /** Game id -> turn the bot is already working on, so a turn is never played twice */
+  private readonly botTurns = new Map<string, string>();
   private readonly db: IDB;
   private readonly dictionary: IDictionaryService;
   private readonly entries = new Map<string, Entry>();
   private readonly intervals: NodeJS.Timeout[] = [];
   private readonly logger: ILogger;
 
-  private constructor(db: IDB, dictionary: IDictionaryService, logger: ILogger) {
+  private constructor(db: IDB, dictionary: IDictionaryService, bot: IBotService, logger: ILogger) {
+    this.bot = bot;
     this.db = db;
     this.dictionary = dictionary;
     this.logger = logger;
@@ -40,9 +60,10 @@ export class GameService implements IGameService {
   static async init(
     db: IDB,
     dictionary: IDictionaryService,
+    bot: IBotService,
     logger: ILogger
   ): Promise<GameService> {
-    const service = new GameService(db, dictionary, logger);
+    const service = new GameService(db, dictionary, bot, logger);
     // Restore running games so their timers keep working after a restart
     const rows = await db.game.findMany({ where: { status: 'playing' } });
     for (const row of rows) service.load(row.state as unknown as GameState);
@@ -61,17 +82,27 @@ export class GameService implements IGameService {
     return result;
   }
 
-  async create(userId: string, name: unknown, settings: unknown): Promise<GameState> {
+  async create(
+    userId: string,
+    name: unknown,
+    settings: unknown,
+    botLevel: BotLevel | null = null
+  ): Promise<GameState> {
     let id = randomCode(GAME_ID_LENGTH);
     while (this.entries.has(id) || (await this.db.game.count({ where: { id } }))) {
       id = randomCode(GAME_ID_LENGTH);
     }
     const state = createGame({ hostName: name as string, id, now: Date.now(), settings, userId });
+    if (botLevel) {
+      // A game with the computer starts right away: no lobby
+      addBot(state, botLevel);
+      startGame(state, userId, { ...this.ctx(), startWords: this.dictionary.startWords() });
+    }
     await this.db.game.create({
       data: { id, state: state, status: state.status },
     });
     this.load(state);
-    this.logger.info({ gameId: id }, 'Game created');
+    this.logger.info({ bot: botLevel, gameId: id }, 'Game created');
     return state;
   }
 
@@ -96,6 +127,7 @@ export class GameService implements IGameService {
       await this.persist(entry.state);
       this.broadcast(entry);
       this.schedule(entry);
+      this.maybeRunBot(entry);
       return result;
     });
     // Keep the queue alive after a failed task
@@ -192,7 +224,50 @@ export class GameService implements IGameService {
     };
     this.entries.set(state.id, entry);
     this.schedule(entry);
+    this.maybeRunBot(entry);
     return entry;
+  }
+
+  /**
+   * Plays the computer's turn: the search runs in the bot worker, the move is applied no sooner
+   * than BOT_THINK_MS after the turn started (the client shows "thinking" phrases meanwhile).
+   */
+  private maybeRunBot(entry: Entry): void {
+    const { state } = entry;
+    const player = currentPlayer(state);
+    if (!player?.bot || state.status !== 'playing' || state.vote) return;
+    const turnKey = `${state.moves.length}:${state.currentPlayer}`;
+    if (this.botTurns.get(state.id) === turnKey) return;
+    this.botTurns.set(state.id, turnKey);
+
+    const started = Date.now();
+    const level = player.bot;
+    void (async () => {
+      let decision: BotDecision = { type: 'pass' };
+      try {
+        decision = await this.bot.decide({
+          bagCount: state.bag.length,
+          board: state.board,
+          level,
+          rack: player.rack,
+          settings: state.settings,
+          timeLimitMs: BOT_SEARCH_MS[level],
+        });
+      } catch (err) {
+        this.logger.error({ err, gameId: state.id }, 'Bot search failed, passing');
+      }
+      const wait = BOT_THINK_MS - (Date.now() - started);
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      try {
+        await this.run(state.id, (s, ctx) => {
+          // The turn may have ended meanwhile (timeout, surrender, restart)
+          if (s.status !== 'playing' || `${s.moves.length}:${s.currentPlayer}` !== turnKey) return;
+          applyBotDecision(s, decision, ctx);
+        });
+      } catch (err) {
+        this.logger.error({ err, gameId: state.id }, 'Bot move failed');
+      }
+    })();
   }
 
   private notify(entry: Entry, notice: Notice): void {

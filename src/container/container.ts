@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { BotService } from '../services/bot.ts';
 import { DictionaryService } from '../services/dictionary.ts';
 import { GameService } from '../services/games.ts';
 import type { IContainer } from '../types/container/container.ts';
@@ -18,13 +19,15 @@ export const initApp = async (): Promise<App> => {
     logger.child({ module: 'dictionary' }),
     config.wordsFile
   );
-  const games = await GameService.init(db, dictionary, logger.child({ module: 'games' }));
-  const container: IContainer = { config, db, dictionary, games, logger };
+  const bot = await BotService.init(dictionary.botWords(), logger.child({ module: 'bot' }));
+  const games = await GameService.init(db, dictionary, bot, logger.child({ module: 'games' }));
+  const container: IContainer = { bot, config, db, dictionary, games, logger };
   const server = await createServer(container);
 
   const stop = async () => {
     await server.close();
     await games.stop();
+    await bot.stop();
     await db.$disconnect();
   };
   return { container, server, stop };

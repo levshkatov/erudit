@@ -1,5 +1,9 @@
 import { normalizeSettings } from '../src/game/settings.ts';
+import type { BotLevel } from '../src/types/game/bot.ts';
+import { BOT_LEVELS } from '../src/types/game/bot.ts';
 import type { GameSettings } from '../src/types/game/settings.ts';
+import type { Opponent } from '../src/views/home.ts';
+import { opponentPicker, OPPONENTS, submitLabel } from '../src/views/home.ts';
 import { settingsForm } from '../src/views/settings.ts';
 import { errorText, post } from './api.ts';
 import { $, pageData } from './dom.ts';
@@ -25,6 +29,35 @@ export const initHome = (): void => {
   let settings = normalizeSettings(saved, fromPage);
   let customOpen = false;
   nameInput.value = load('name') ?? '';
+
+  const opponentRoot = $('[data-opponent-root]')!;
+  const submit = $<HTMLButtonElement>('[data-submit]')!;
+  let opponent: Opponent = OPPONENTS.includes(load('opponent') as Opponent)
+    ? (load('opponent') as Opponent)
+    : 'friend';
+  let level: BotLevel = BOT_LEVELS.includes(load('bot-level') as BotLevel)
+    ? (load('bot-level') as BotLevel)
+    : 'medium';
+  const renderOpponent = () => {
+    opponentRoot.innerHTML = opponentPicker(opponent, level).toString();
+    submit.textContent = submitLabel(opponent);
+  };
+  opponentRoot.addEventListener('click', (event) => {
+    const target = (event.target as Element).closest<HTMLElement>('[data-action]');
+    const value = target?.dataset['value'];
+    if (target?.dataset['action'] === 'opponent' && OPPONENTS.includes(value as Opponent)) {
+      opponent = value as Opponent;
+      save('opponent', opponent);
+    } else if (
+      target?.dataset['action'] === 'bot-level' &&
+      BOT_LEVELS.includes(value as BotLevel)
+    ) {
+      level = value as BotLevel;
+      save('bot-level', level);
+    } else return;
+    renderOpponent();
+  });
+  renderOpponent();
 
   const render = () => {
     root.innerHTML = settingsForm({
@@ -70,7 +103,11 @@ export const initHome = (): void => {
       button.disabled = true;
       try {
         save('name', name);
-        const { id } = await post<{ id: string }>('games/create', { name, settings });
+        const { id } = await post<{ id: string }>('games/create', {
+          bot: opponent === 'bot' ? level : null,
+          name,
+          settings,
+        });
         location.href = `/g/${id}`;
       } catch (err) {
         errorEl.textContent = errorText(err);

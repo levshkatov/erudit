@@ -1,4 +1,5 @@
 import type { Letter } from '../../game/letters.ts';
+import type { BotLevel } from './bot.ts';
 import type { GameSettings } from './settings.ts';
 
 export const BOARD_SIZE = 15;
@@ -29,6 +30,8 @@ export type Placement = Cell & {
 };
 
 export type Player = {
+  /** Computer player level, null/undefined for a human */
+  bot?: BotLevel | null;
   id: string;
   name: string;
   rack: Tile[];

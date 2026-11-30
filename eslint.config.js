@@ -7,6 +7,8 @@ import tseslint, { configs as tsConfigs } from 'typescript-eslint';
 
 /** Folder boundaries: each zone lists folders it MUST NOT import from. */
 const zones = [
+  // Computer player: search on top of the engine, runs in a worker thread
+  { target: './src/bot', from: ['./src/!(bot|game|types|utils)/**', './client/**'] },
   // Pure game engine: shared with the browser, no IO
   { target: './src/game', from: ['./src/!(game|types|utils)/**', './client/**'] },
   // types may reference game constants (Letter etc.) for type-only imports

@@ -184,3 +184,31 @@ for (const mode of ['Обычный', 'Кроссворд'] as const) {
     }
   });
 }
+
+test('game with the computer: starts at once, thinks ~5 s, no voting', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/');
+  await page.getByLabel('Ваше имя').fill('Аня');
+  await page.getByRole('radio', { name: /Компьютер/ }).click();
+  await page.getByRole('radio', { name: /Лёгкий/ }).click();
+  await expect(page.locator('[data-submit]')).toHaveText('Начать игру');
+  await page.locator('[data-submit]').click();
+  await expect(page).toHaveURL(/\/g\/[a-z0-9]{6}$/);
+  await expect(page.locator('.players')).toContainText('Компьютер · лёгкий');
+  await expect(page.locator('[data-action="copy-link"]')).toHaveCount(0);
+
+  // Whoever starts, the computer plays its turn after "thinking"
+  if (await page.locator('.status.mine').isVisible())
+    await page.locator('[data-action=pass]').click();
+  await expect(page.locator('.bot-thinking [data-bot-phrase]')).not.toBeEmpty();
+  const started = Date.now();
+  await expect(page.locator('.status.mine')).toBeVisible({ timeout: 15_000 });
+  expect(Date.now() - started).toBeGreaterThan(3_000);
+  await expect(page.locator('.moves li').first()).toContainText('Компьютер');
+
+  // The e2e dictionary is empty: any word is unknown, and there is no vote with the computer
+  await placeTiles(page, 2);
+  await page.locator('[data-action="submit"]').click();
+  await expect(page.locator('[data-unknown]')).toContainText('голосования нет');
+  await expect(page.locator('[data-action="vote-request"]')).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import type { BotDecision, BotLevel } from '../types/game/bot.ts';
 import type { GameSettings } from '../types/game/settings.ts';
 import type {
   Cell,
@@ -12,7 +13,7 @@ import type {
 import type { GameView } from '../types/game/view.ts';
 import { createBag, drawTiles } from './bag.ts';
 import { CENTER, createBoard } from './board.ts';
-import { fail } from './errors.ts';
+import { fail, GameError } from './errors.ts';
 import type { Letter } from './letters.ts';
 import { isLetter } from './letters.ts';
 import type { Random } from './random.ts';
@@ -121,6 +122,20 @@ export const joinGame = (state: GameState, userId: string, rawName: unknown): Pl
   state.players.push(player);
   return player;
 };
+
+export const BOT_NAME = 'Компьютер';
+
+/** Adds a computer player to the lobby */
+export const addBot = (state: GameState, level: BotLevel): Player => {
+  if (state.status !== 'lobby') fail('started', 'Игра уже началась');
+  if (state.players.length >= MAX_PLAYERS) fail('full', 'В игре уже нет мест');
+  const player = newPlayer(state, `bot:${level}`, BOT_NAME);
+  player.bot = level;
+  state.players.push(player);
+  return player;
+};
+
+export const isBot = (player: Player | null | undefined): boolean => Boolean(player?.bot);
 
 export const renamePlayer = (state: GameState, userId: string, rawName: unknown): void => {
   requirePlayer(state, userId).name = normalizeName(rawName);
@@ -284,6 +299,9 @@ export const requestVote = (
   ctx: Ctx
 ): Vote => {
   const player = requireTurn(state, userId);
+  if (state.players.some((p) => isBot(p) && !p.surrendered)) {
+    fail('bot_vote', 'С компьютером голосования нет: слова проверяет только словарь');
+  }
   if (state.turnVotes >= MAX_VOTES_PER_TURN)
     fail('votes_limit', 'Голосований в этом ходу больше нельзя');
   const check = checkPlacement(state.board, placements, player.rack, state.settings);
@@ -443,7 +461,8 @@ export const viewFor = (
     maxPlayers: MAX_PLAYERS,
     moves: state.moves,
     players: state.players.map((p) => ({
-      connected: connectedUserIds.has(p.userId),
+      bot: p.bot ?? null,
+      connected: isBot(p) || connectedUserIds.has(p.userId),
       id: p.id,
       name: p.name,
       rackCount: p.rack.length,
@@ -478,4 +497,25 @@ export const viewFor = (
     votesLeft: Math.max(0, MAX_VOTES_PER_TURN - state.turnVotes),
     you: me?.id ?? null,
   };
+};
+
+/**
+ * Applies the computer player's decision for the current turn. Anything the engine rejects (it
+ * shouldn't happen) turns into a pass, so a bot can never get the game stuck.
+ */
+export const applyBotDecision = (state: GameState, decision: BotDecision, ctx: Ctx): Move => {
+  const player = currentPlayer(state);
+  if (!player?.bot) fail('not_bot', 'Сейчас ходит не компьютер');
+  const userId = player!.userId;
+  try {
+    if (decision.type === 'place') {
+      const result = placeTiles(state, userId, decision.placements, ctx);
+      if (result.ok) return result.move;
+    } else if (decision.type === 'exchange') {
+      return exchangeTiles(state, userId, decision.tileIds, ctx);
+    }
+  } catch (err) {
+    if (!(err instanceof GameError)) throw err;
+  }
+  return passTurn(state, userId, ctx);
 };

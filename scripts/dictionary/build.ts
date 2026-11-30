@@ -11,7 +11,7 @@
  *   Adds modern words and pluralia tantum missing in Efremova (интернет, выборы, обои).
  * - OpenRussian (CC BY-SA 4.0): nouns ordered by frequency, used for the `common` flag only.
  *
- * Output: one line per word, `word<TAB>common`, sorted. `common` is 1 for well-known, neutral words
+ * Output: one line per word, `word<TAB>common<TAB>known`, sorted. `common` is 1 for well-known, neutral words
  * that are safe to pick as a random start word.
  */
 import {
@@ -389,6 +389,19 @@ const isCommon = (word: string, entry: Entry): boolean =>
   !entry.offensive &&
   !NOT_COMMON.has(word);
 
+/**
+ * `known` = a word an ordinary player is likely to know; the computer players are limited to these,
+ * so they don't win with rare words. Both curated sources (Efremova via Harrix and Wiktionary) must
+ * have it, and it must be in the frequency-ordered part of OpenRussian (about 14 500 most used
+ * nouns): that drops учуг, суннизм, таганок, рудокоп. Never offensive.
+ */
+const isKnown = (word: string, entry: Entry): boolean =>
+  entry.sources.has('harrix') &&
+  entry.sources.has('wiktionary') &&
+  entry.rank !== undefined &&
+  !entry.offensive &&
+  !NOT_COMMON.has(word);
+
 const main = async (): Promise<void> => {
   mkdirSync(CACHE_DIR, { recursive: true });
   const paths = {} as Record<SourceName, string>;
@@ -401,7 +414,11 @@ const main = async (): Promise<void> => {
   const verdicts = new Map([...entries].map(([word, entry]) => [word, verdictOf(word, entry)]));
   const words = [...entries.keys()].filter((w) => verdicts.get(w) === 'ok').sort();
   const common = new Set(words.filter((w) => isCommon(w, entryFor(w))));
-  writeFileSync(OUTPUT, words.map((w) => `${w}\t${common.has(w) ? 1 : 0}\n`).join(''));
+  const known = new Set(words.filter((w) => isKnown(w, entryFor(w))));
+  writeFileSync(
+    OUTPUT,
+    words.map((w) => `${w}\t${common.has(w) ? 1 : 0}\t${known.has(w) ? 1 : 0}\n`).join('')
+  );
 
   // DICTIONARY_DEBUG=1 also dumps every candidate with its sources, rank and verdict.
   if (process.env.DICTIONARY_DEBUG) {
@@ -419,7 +436,7 @@ const main = async (): Promise<void> => {
 
   out(`wrote ${OUTPUT}`);
   out();
-  out(`total: ${words.length}, common: ${common.size}`);
+  out(`total: ${words.length}, common: ${common.size}, known: ${known.size}`);
   out(`openrussian frequency-ordered rows: ${rankedRows}, common rank cutoff: ${COMMON_MAX_RANK}`);
   out();
   out('per source (candidates / in dictionary / only from this source):');

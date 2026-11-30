@@ -2,6 +2,7 @@ import { CENTER, PREMIUM_LAYOUT } from '../game/board.ts';
 import type { Letter } from '../game/letters.ts';
 import { ALPHABET, LETTERS } from '../game/letters.ts';
 import { MAX_PLAYERS, RACK_SIZE } from '../game/settings.ts';
+import { BOT_LEVEL_NAMES } from '../types/game/bot.ts';
 import type { BoardTile, Cell, Move, Tile } from '../types/game/state.ts';
 import { BOARD_SIZE } from '../types/game/state.ts';
 import type { UiState } from '../types/game/ui.ts';
@@ -155,23 +156,27 @@ const actions = (view: GameView, ui: UiState): SafeHtml => {
               ${ui.unknownWords.map((w, i) => html`${i ? ', ' : ''}<b>«${w.toUpperCase()}»</b>`)}
             </p>
             ${
-              view.votesLeft > 0
-                ? html`<label class="checkbox">
-                      <input
-                        type="checkbox"
-                        data-action="add-to-dictionary"
-                        ${ui.addToDictionary ? 'checked' : ''}
-                      />
-                      Добавить в словарь, если примут
-                    </label>
-                    <button
-                      class="btn btn-primary"
-                      data-action="vote-request"
-                      ${myTurn && !ui.busy ? '' : 'disabled'}
-                    >
-                      Спросить соперника
-                    </button>`
-                : html`<p class="muted small">Голосований в этом ходу больше не осталось</p>`
+              againstBot(view)
+                ? html`<p class="muted small">
+                    С компьютером голосования нет: слова проверяет только словарь
+                  </p>`
+                : view.votesLeft > 0
+                  ? html`<label class="checkbox">
+                        <input
+                          type="checkbox"
+                          data-action="add-to-dictionary"
+                          ${ui.addToDictionary ? 'checked' : ''}
+                        />
+                        Добавить в словарь, если примут
+                      </label>
+                      <button
+                        class="btn btn-primary"
+                        data-action="vote-request"
+                        ${myTurn && !ui.busy ? '' : 'disabled'}
+                      >
+                        Спросить соперника
+                      </button>`
+                  : html`<p class="muted small">Голосований в этом ходу больше не осталось</p>`
             }
           </div>`
         : null
@@ -240,7 +245,23 @@ const timerBar = (view: GameView): HtmlValue => {
   </div>`;
 };
 
+const againstBot = (view: GameView): boolean =>
+  view.players.some((p) => p.bot && p.id !== view.you);
+
+const botThinking = (view: GameView): boolean =>
+  view.status === 'playing' &&
+  !view.vote &&
+  Boolean(view.players.find((p) => p.id === view.currentPlayerId)?.bot);
+
 const statusLine = (view: GameView): SafeHtml => {
+  if (botThinking(view)) {
+    // The phrase is filled and rotated by the client
+    return html`<div class="status bot-thinking" role="status">
+      <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="bot-phrase" data-bot-phrase>Думаю…</span>
+      ${timerBar(view)}
+    </div>`;
+  }
   let text: HtmlValue;
   if (view.status === 'finished') text = 'Игра окончена';
   else if (view.vote) {
@@ -268,7 +289,9 @@ const players = (view: GameView): SafeHtml =>
             title="${p.connected ? 'В игре' : 'Не в сети'}"
           ></span>
           <span class="player-name"
-            >${p.name}${p.id === view.you ? html` <span class="muted">(вы)</span>` : null}</span
+            >${p.name}${p.id === view.you ? html` <span class="muted">(вы)</span>` : null}${
+              p.bot ? html` <span class="muted">· ${BOT_LEVEL_NAMES[p.bot]}</span>` : null
+            }</span
           >
           ${view.status !== 'lobby' ? html`<span class="player-tiles muted">${p.rackCount} фиш.</span>` : null}
           ${view.status !== 'lobby' ? html`<span class="player-score">${p.score}</span>` : null}
@@ -474,8 +497,11 @@ export const gameScreen = (view: GameView, ui: UiState, inviteUrl: string): Safe
 };
 
 export const topbarRight = (view: GameView): SafeHtml =>
-  html`<span class="game-code" title="Код игры">${view.id}</span>
-    ${view.status !== 'finished' ? html`<button class="btn btn-small" data-action="copy-link">Ссылка</button>` : null}`;
+  html`<span class="game-code" title="Код игры">${view.id}</span> ${
+      view.status !== 'finished' && !view.players.some((p) => p.bot)
+        ? html`<button class="btn btn-small" data-action="copy-link">Ссылка</button>`
+        : null
+    }`;
 
 /** Everything inside #app: re-rendered by the client on every update */
 export const gameApp = (view: GameView, ui: UiState, inviteUrl: string): SafeHtml =>

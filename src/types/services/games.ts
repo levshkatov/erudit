@@ -1,4 +1,5 @@
 import type { Ctx, VoteResult } from '../../game/game.ts';
+import type { BotLevel } from '../game/bot.ts';
 import type { GameState } from '../game/state.ts';
 import type { GameView } from '../game/view.ts';
 
@@ -16,7 +17,13 @@ export type Notice = { approved: boolean; playerId: string; type: 'vote-result';
 
 export type IGameService = {
   castVote(id: string, userId: string, approve: boolean): Promise<VoteResult | null>;
-  create(userId: string, name: unknown, settings: unknown): Promise<GameState>;
+  /** With a bot level the game gets a computer opponent and starts immediately */
+  create(
+    userId: string,
+    name: unknown,
+    settings: unknown,
+    botLevel?: BotLevel | null
+  ): Promise<GameState>;
   get(id: string): Promise<GameState | null>;
   /**
    * Runs a mutation under the game's lock. On success persists the state, broadcasts views and
