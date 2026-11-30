@@ -116,6 +116,9 @@ test('full game between two players: votes, exchange, pass, surrender, reload', 
   // vote-accepted move, exchange, pass (a rejected vote is not a move)
   await expect(second.locator('.moves li')).toHaveCount(3);
   await expect(second.locator('.status')).toContainText('Ваш ход');
+  // The opponent passed: one more pass would end the game
+  await expect(second.locator('[data-pass-ends]')).toBeVisible();
+  await expect(first.locator('[data-pass-ends]')).toHaveCount(0);
 
   // Surrender ends the game for both
   await second.locator('[data-action="surrender-ask"]').click();

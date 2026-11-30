@@ -225,7 +225,8 @@ const finish = (state: GameState, reason: FinishReason): void => {
 
 const nextTurn = (state: GameState, now: number): void => {
   if (activePlayers(state).length < 2) return finish(state, 'surrender');
-  if (state.consecutivePasses >= activePlayers(state).length * 2) return finish(state, 'passes');
+  // Everybody passed (or timed out) once in a row: nobody can or wants to move
+  if (state.consecutivePasses >= activePlayers(state).length) return finish(state, 'passes');
   do {
     state.currentPlayer = (state.currentPlayer + 1) % state.players.length;
   } while (state.players[state.currentPlayer]!.surrendered);
@@ -472,6 +473,8 @@ export const viewFor = (
     lastMoveCells: lastPlace?.cells ?? [],
     maxPlayers: MAX_PLAYERS,
     moves: state.moves,
+    passEndsGame:
+      state.status === 'playing' && state.consecutivePasses + 1 >= activePlayers(state).length,
     players: state.players.map((p) => ({
       bot: p.bot ?? null,
       connected: isBot(p) || connectedUserIds.has(p.userId),

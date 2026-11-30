@@ -211,9 +211,13 @@ describe('turns', () => {
     assert.equal(state.status, 'playing');
   });
 
-  it('ends the game after two rounds of passes', () => {
+  it('ends the game after one round of passes and warns before the last one', () => {
     const state = startedGame();
-    for (let i = 0; i < 4; i++) passTurn(state, i % 2 === 0 ? 'u1' : 'u2', ctx());
+    assert.equal(viewFor(state, 'u1', new Set(), 0).passEndsGame, false);
+    passTurn(state, 'u1', ctx());
+    assert.equal(state.status, 'playing');
+    assert.equal(viewFor(state, 'u2', new Set(), 0).passEndsGame, true);
+    passTurn(state, 'u2', ctx());
     assert.equal(state.status, 'finished');
     assert.equal(state.result?.reason, 'passes');
     assert.deepEqual(state.result?.winnerIds, [], 'draw at 0:0');

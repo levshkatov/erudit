@@ -201,6 +201,13 @@ const actions = (view: GameView, ui: UiState): SafeHtml => {
         Пропуск
       </button>
     </div>
+    ${
+      myTurn && view.passEndsGame
+        ? html`<p class="hint" data-pass-ends>
+            Соперник пропустил ход. Если пропустите и вы, игра закончится
+          </p>`
+        : null
+    }
   </div>`;
 };
 

@@ -15,6 +15,8 @@ export type GameView = {
   /** Max players in a game */
   maxPlayers: number;
   moves: Move[];
+  /** A pass (or a timeout) of the current player now ends the game: everybody else passed */
+  passEndsGame: boolean;
   players: PlayerView[];
   /** Your rack, empty if you are not a player */
   rack: Tile[];

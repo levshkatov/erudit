@@ -131,6 +131,7 @@ export class GameService implements IGameService {
         entry.state = backup;
         throw err;
       }
+      this.logChanges(backup, entry.state);
       entry.lastActive = Date.now();
       await this.persist(entry.state);
       this.broadcast(entry);
@@ -173,6 +174,15 @@ export class GameService implements IGameService {
 
   private async afterVote(id: string, result: VoteResult): Promise<void> {
     const entry = await this.entry(id);
+    this.logger.info(
+      {
+        addToDictionary: result.addToDictionary,
+        approved: result.approved,
+        gameId: id,
+        words: result.words,
+      },
+      'Vote finished'
+    );
     if (result.approved && result.addToDictionary) {
       await this.dictionary.add(result.words, 'vote');
     }
@@ -234,6 +244,43 @@ export class GameService implements IGameService {
     this.schedule(entry);
     this.maybeRunBot(entry);
     return entry;
+  }
+
+  /** What happened in the game: new moves, start and finish (enough to follow a game in the logs) */
+  private logChanges(before: GameState, after: GameState): void {
+    const gameId = after.id;
+    if (after.players.length > before.players.length) {
+      this.logger.info({ gameId, players: after.players.length }, 'Player joined');
+    }
+    if (before.status === 'lobby' && after.status === 'playing') {
+      this.logger.info({ gameId, settings: after.settings }, 'Game started');
+    }
+    for (const move of after.moves.slice(before.moves.length)) {
+      this.logger.info(
+        {
+          exchanged: move.exchanged || undefined,
+          gameId,
+          playerId: move.playerId,
+          score: move.score,
+          type: move.type,
+          voted: move.voted || undefined,
+          words: move.words.length ? move.words.map((w) => w.word) : undefined,
+        },
+        'Move'
+      );
+    }
+    if (before.status !== 'finished' && after.status === 'finished') {
+      this.logger.info(
+        {
+          gameId,
+          moves: after.moves.length,
+          reason: after.result?.reason,
+          scores: Object.fromEntries(after.players.map((p) => [p.id, p.score])),
+          winners: after.result?.winnerIds,
+        },
+        'Game finished'
+      );
+    }
   }
 
   /**

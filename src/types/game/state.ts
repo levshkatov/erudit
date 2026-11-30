@@ -87,7 +87,7 @@ export type GameResult = {
 export type GameState = {
   bag: Tile[];
   board: Board;
-  /** Scoreless pass/timeout turns in a row (exchanges reset the counter) */
+  /** Pass/timeout turns in a row (moves and exchanges reset it); a full round ends the game */
   consecutivePasses: number;
   createdAt: number;
   currentPlayer: number;

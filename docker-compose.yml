@@ -17,3 +17,9 @@ services:
     volumes:
       - ./data:/app/data
     mem_limit: 300m
+    # The host journal keeps the logs when a deploy recreates the container
+    # (json-file logs are deleted with it): journalctl CONTAINER_NAME=erudit
+    logging:
+      driver: journald
+      options:
+        tag: erudit

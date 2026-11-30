@@ -120,7 +120,12 @@ export const createServer = async (container: IContainer): Promise<FastifyInstan
         } catch (err) {
           const { body, status } = errorBody(err);
           if (status >= 500) handlerLogger.error({ err }, 'Request failed');
-          else handlerLogger.debug({ code: body.ok ? '' : body.error.code }, 'Request rejected');
+          else {
+            handlerLogger.info(
+              { code: body.ok ? '' : body.error.code, gameId: data['id'] },
+              'Request rejected'
+            );
+          }
           if (reply.sent) return reply;
           return reply.status(status).send(body);
         }
