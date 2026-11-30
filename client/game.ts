@@ -143,11 +143,22 @@ export const initGame = (): void => {
   /** When the server last said anything (it pings every 10 s) */
   let lastEventAt = Date.now();
   const alive = () => (lastEventAt = Date.now());
+  /** A new connection must open within this time, or it went into a dead socket: try again */
+  const OPEN_TIMEOUT_MS = 3_000;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
   const connect = () => {
     source?.close();
+    clearTimeout(openTimer);
     alive();
-    source = new EventSource(`/api/games/events?id=${encodeURIComponent(view.id)}`);
-    source.addEventListener('open', alive);
+    const current = new EventSource(`/api/games/events?id=${encodeURIComponent(view.id)}`);
+    source = current;
+    openTimer = setTimeout(() => {
+      if (source === current && current.readyState !== EventSource.OPEN) connect();
+    }, OPEN_TIMEOUT_MS);
+    source.addEventListener('open', () => {
+      clearTimeout(openTimer);
+      alive();
+    });
     source.addEventListener('ping', alive);
     source.addEventListener('state', (e) => {
       alive();
@@ -165,9 +176,10 @@ export const initGame = (): void => {
   };
   connect();
   /**
-   * After a locked screen or a network switch the connection is often dead while EventSource
-   * still says "open", and it would only notice after a TCP timeout. Silence longer than the
-   * server ping means the connection is gone: reconnect at once, the server sends the full state.
+   * After a locked screen, a background tab or a network switch the connection is often dead
+   * while EventSource still says "open", and it would only notice after a TCP timeout. So:
+   * - back to the tab: always reconnect at once, the server sends the full state;
+   * - silence longer than the server ping (10 s): the connection is gone, reconnect.
    */
   const SILENCE_MS = 15_000;
   const checkConnection = () => {
@@ -179,9 +191,12 @@ export const initGame = (): void => {
       connect();
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkConnection();
+    if (document.visibilityState === 'visible') connect();
   });
-  window.addEventListener('pageshow', checkConnection);
+  // Restored from the back/forward cache: the old connection is closed
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) connect();
+  });
   window.addEventListener('online', connect);
   setInterval(checkConnection, 5_000);
 

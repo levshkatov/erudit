@@ -5,7 +5,7 @@ export const method = 'GET';
 
 /**
  * Server-Sent Events: personalized game snapshots ("state"), one-off "notice" messages and a
- * "ping" every 10 s (Cloudflare drops idle connections after 100 s). EventSource reconnects by
+ * "ping" every 10 s (Cloudflare drops idle connections after 100 s). EventSource reconnects (after 1 s) by
  * itself and gets the full state again, so nothing is lost on a dropped connection.
  */
 export default (async ({ container, data, reply, userId }) => {
@@ -23,7 +23,7 @@ export default (async ({ container, data, reply, userId }) => {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'X-Accel-Buffering': 'no',
   });
-  res.write('retry: 2000\n\n');
+  res.write('retry: 1000\n\n');
   const unsubscribe = await container.games.subscribe(id, {
     send: (event, payload) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
