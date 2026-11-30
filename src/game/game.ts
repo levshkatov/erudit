@@ -304,7 +304,6 @@ export const requestVote = (
   state: GameState,
   userId: string,
   placements: Placement[],
-  addToDictionary: boolean,
   ctx: Ctx
 ): Vote => {
   const player = requireTurn(state, userId);
@@ -321,7 +320,7 @@ export const requestVote = (
     state.turnDeadline === null ? null : Math.max(0, state.turnDeadline - ctx.now);
   state.turnDeadline = null;
   state.vote = {
-    addToDictionary,
+    addVotes: [],
     deadline: ctx.now + VOTE_SECONDS * 1000,
     placements,
     playerId: player.id,
@@ -345,9 +344,11 @@ export const resolveVote = (state: GameState, ctx: Ctx): VoteResult => {
   const all = voters(state, vote);
   const yes = all.filter((p) => vote.votes[p.id] === true).length;
   const approved = yes > all.length / 2;
+  // Added only if most voters approved and ticked "add to the dictionary"
+  const add = all.filter((p) => vote.votes[p.id] === true && vote.addVotes?.includes(p.id));
   state.vote = null;
   const result: VoteResult = {
-    addToDictionary: vote.addToDictionary,
+    addToDictionary: approved && add.length > all.length / 2,
     approved,
     playerId: vote.playerId,
     words: vote.words,
@@ -369,6 +370,7 @@ export const castVote = (
   state: GameState,
   userId: string,
   approve: boolean,
+  addToDictionary: boolean,
   ctx: Ctx
 ): VoteResult | null => {
   const vote = state.vote ?? fail('no_vote', 'Голосования нет');
@@ -376,6 +378,7 @@ export const castVote = (
   if (player.id === vote.playerId) fail('own_vote', 'Нельзя голосовать за своё слово');
   if (!voters(state, vote).some((p) => p.id === player.id)) fail('not_voter', 'Вы не голосуете');
   vote.votes[player.id] = approve;
+  if (approve && addToDictionary) vote.addVotes = [...(vote.addVotes ?? []), player.id];
   const answered = voters(state, vote).every((p) => p.id in vote.votes);
   return answered ? resolveVote(state, ctx) : null;
 };
@@ -487,7 +490,6 @@ export const viewFor = (
     turnDeadline: state.turnDeadline,
     turnPausedMs: state.turnPausedMs,
     vote: state.vote && {
-      addToDictionary: state.vote.addToDictionary,
       deadline: state.vote.deadline,
       // Voters need letters of regular tiles too, to see the proposed word on the board
       placements: state.vote.placements.map((p) => ({

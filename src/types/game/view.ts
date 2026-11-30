@@ -44,7 +44,6 @@ export type PlayerView = {
 };
 
 export type VoteView = {
-  addToDictionary: boolean;
   deadline: number;
   placements: Placement[];
   playerId: string;

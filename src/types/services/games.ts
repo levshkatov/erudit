@@ -16,7 +16,12 @@ export type NoticeType = (typeof NOTICE_TYPES)[number];
 export type Notice = { approved: boolean; playerId: string; type: 'vote-result'; words: string[] };
 
 export type IGameService = {
-  castVote(id: string, userId: string, approve: boolean): Promise<VoteResult | null>;
+  castVote(
+    id: string,
+    userId: string,
+    approve: boolean,
+    addToDictionary: boolean
+  ): Promise<VoteResult | null>;
   /** With a bot level the game gets a computer opponent and starts immediately */
   create(
     userId: string,

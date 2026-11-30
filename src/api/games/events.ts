@@ -5,7 +5,7 @@ export const method = 'GET';
 
 /**
  * Server-Sent Events: personalized game snapshots ("state"), one-off "notice" messages and a
- * "ping" every 20 s (Cloudflare drops idle connections after 100 s). EventSource reconnects by
+ * "ping" every 10 s (Cloudflare drops idle connections after 100 s). EventSource reconnects by
  * itself and gets the full state again, so nothing is lost on a dropped connection.
  */
 export default (async ({ container, data, reply, userId }) => {

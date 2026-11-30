@@ -63,8 +63,8 @@ export type Move = {
 };
 
 export type Vote = {
-  /** Add the words to the shared dictionary if approved */
-  addToDictionary: boolean;
+  /** Voters who approved and asked to add the words to the shared dictionary */
+  addVotes?: string[];
   /** Epoch ms when the vote ends; non-answers count as "no" */
   deadline: number;
   placements: Placement[];

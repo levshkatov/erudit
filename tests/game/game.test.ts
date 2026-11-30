@@ -105,8 +105,7 @@ describe('turns', () => {
     const r2 = setRack(state, 1, 'окир');
     expectError(() => placeTiles(state, 'u2', word(r2, 'ок', 8, 8, 'v'), ctx()), 'repeat');
     expectError(
-      () =>
-        requestVote(state, 'u2', word(r2, 'ок', 8, 8, 'v'), false, ctx({ isWord: () => false })),
+      () => requestVote(state, 'u2', word(r2, 'ок', 8, 8, 'v'), ctx({ isWord: () => false })),
       'repeat'
     );
     assert.ok(placeTiles(state, 'u2', word(r2, 'ир', 8, 8, 'v'), ctx()).ok); // ТИР is new
@@ -138,12 +137,12 @@ describe('turns', () => {
     const state = startedGame({ turnSeconds: 60 });
     state.turnDeadline = ctx().now + 40_000;
     const rack = setRack(state, 0, 'тко');
-    const vote = requestVote(state, 'u1', word(rack, 'тко', 7, 6), true, ctx());
+    const vote = requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx());
     assert.deepEqual(vote.words, ['тко']);
     assert.equal(state.turnDeadline, null);
     assert.equal(state.turnPausedMs, 40_000);
-    expectError(() => castVote(state, 'u1', true, ctx()), 'own_vote');
-    const result = castVote(state, 'u2', true, ctx());
+    expectError(() => castVote(state, 'u1', true, false, ctx()), 'own_vote');
+    const result = castVote(state, 'u2', true, true, ctx());
     assert.deepEqual(result, {
       addToDictionary: true,
       approved: true,
@@ -155,28 +154,36 @@ describe('turns', () => {
     assert.equal(state.currentPlayer, 1);
   });
 
+  it('adds the word to the dictionary only if the voter ticks it', () => {
+    const state = startedGame();
+    const rack = setRack(state, 0, 'тко');
+    requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx());
+    const result = castVote(state, 'u2', true, false, ctx())!;
+    assert.equal(result.approved, true);
+    assert.equal(result.addToDictionary, false);
+  });
+
   it('resumes the same turn when the vote is rejected or times out, and limits votes', () => {
     const state = startedGame({ turnSeconds: 60 });
     state.turnDeadline = ctx().now + 30_000;
     const rack = setRack(state, 0, 'тко');
-    requestVote(state, 'u1', word(rack, 'тко', 7, 6), false, ctx());
-    assert.equal(castVote(state, 'u2', false, ctx())!.approved, false);
+    requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx());
+    const rejected = castVote(state, 'u2', false, true, ctx())!;
+    assert.equal(rejected.approved, false);
+    assert.equal(rejected.addToDictionary, false, 'a rejected word is never added');
     assert.equal(state.currentPlayer, 0);
     assert.equal(state.turnDeadline, ctx().now + 30_000);
 
-    requestVote(state, 'u1', word(rack, 'тко', 7, 6), false, ctx());
+    requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx());
     // Nobody answered before the deadline: "no"
     assert.equal(resolveVote(state, ctx()).approved, false);
-    expectError(
-      () => requestVote(state, 'u1', word(rack, 'тко', 7, 6), false, ctx()),
-      'votes_limit'
-    );
+    expectError(() => requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx()), 'votes_limit');
   });
 
   it('lets the proposer cancel a vote', () => {
     const state = startedGame();
     const rack = setRack(state, 0, 'тко');
-    requestVote(state, 'u1', word(rack, 'тко', 7, 6), false, ctx());
+    requestVote(state, 'u1', word(rack, 'тко', 7, 6), ctx());
     expectError(() => passTurn(state, 'u1', ctx()), 'voting');
     cancelVote(state, 'u1', ctx());
     assert.equal(state.vote, null);

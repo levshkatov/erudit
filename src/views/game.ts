@@ -161,21 +161,13 @@ const actions = (view: GameView, ui: UiState): SafeHtml => {
                     С компьютером голосования нет: слова проверяет только словарь
                   </p>`
                 : view.votesLeft > 0
-                  ? html`<label class="checkbox">
-                        <input
-                          type="checkbox"
-                          data-action="add-to-dictionary"
-                          ${ui.addToDictionary ? 'checked' : ''}
-                        />
-                        Добавить в словарь, если примут
-                      </label>
-                      <button
-                        class="btn btn-primary"
-                        data-action="vote-request"
-                        ${myTurn && !ui.busy ? '' : 'disabled'}
-                      >
-                        Спросить соперника
-                      </button>`
+                  ? html`<button
+                      class="btn btn-primary"
+                      data-action="vote-request"
+                      ${myTurn && !ui.busy ? '' : 'disabled'}
+                    >
+                      Спросить соперника
+                    </button>`
                   : html`<p class="muted small">Голосований в этом ходу больше не осталось</p>`
             }
           </div>`
@@ -373,7 +365,7 @@ const jokerDialog = (): SafeHtml =>
       <button class="btn btn-ghost btn-wide" data-action="joker-cancel">Отмена</button>`
   );
 
-const voteDialog = (view: GameView): HtmlValue => {
+const voteDialog = (view: GameView, ui: UiState): HtmlValue => {
   const vote = view.vote;
   if (!vote || !view.you || vote.playerId === view.you) return null;
   if (vote.voted.includes(view.you)) return null;
@@ -382,7 +374,14 @@ const voteDialog = (view: GameView): HtmlValue => {
     <p class="vote-words">
       ${vote.words.map((w, i) => html`${i ? ', ' : ''}«${w.toUpperCase()}»`)}
     </p>
-    ${vote.addToDictionary ? html`<p class="muted small">Если засчитать, слово добавится в словарь</p>` : null}
+    <label class="checkbox">
+      <input
+        type="checkbox"
+        data-action="add-to-dictionary"
+        ${ui.addToDictionary ? 'checked' : ''}
+      />
+      Добавить в словарь
+    </label>
     <div class="actions-row">
       <button class="btn btn-primary" data-action="vote-yes">Засчитать</button>
       <button class="btn" data-action="vote-no">Не засчитывать</button>
@@ -483,7 +482,7 @@ export const gameScreen = (view: GameView, ui: UiState, inviteUrl: string): Safe
   if (view.status === 'lobby') return lobby(view, ui, inviteUrl);
   return html`<main class="game">
       <section class="play">
-        ${statusLine(view)} ${voteDialog(view)} ${board(view, ui)} ${legend(view)}
+        ${statusLine(view)} ${voteDialog(view, ui)} ${board(view, ui)} ${legend(view)}
       </section>
       <section class="controls">
         ${view.you ? rack(view, ui) : html`<p class="muted center">Вы наблюдаете за игрой</p>`}

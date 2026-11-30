@@ -59,6 +59,8 @@ export const initGame = (): void => {
     ];
     ui.exchangeIds = ui.exchangeIds.filter((id) => rackIds.has(id));
     if (ui.selectedTileId !== null && !rackIds.has(ui.selectedTileId)) ui.selectedTileId = null;
+    // Every vote starts with "add to the dictionary" off
+    if (!view.vote) ui.addToDictionary = false;
     if (view.status !== 'playing') {
       ui.mode = 'play';
       ui.confirmSurrender = false;
@@ -68,7 +70,6 @@ export const initGame = (): void => {
 
   const draftChanged = () => {
     ui.unknownWords = null;
-    ui.addToDictionary = false;
     ui.error = null;
     updatePreview();
   };
@@ -130,7 +131,6 @@ export const initGame = (): void => {
     if (wasMyTurn && !myTurn() && !view.vote) {
       ui.draft = [];
       ui.unknownWords = null;
-      ui.addToDictionary = false;
       ui.mode = 'play';
     }
     reconcile();
@@ -140,13 +140,21 @@ export const initGame = (): void => {
   // ---------- server events ----------
 
   let source: EventSource | null = null;
+  /** When the server last said anything (it pings every 10 s) */
+  let lastEventAt = Date.now();
+  const alive = () => (lastEventAt = Date.now());
   const connect = () => {
     source?.close();
+    alive();
     source = new EventSource(`/api/games/events?id=${encodeURIComponent(view.id)}`);
-    source.addEventListener('state', (e) =>
-      setView(JSON.parse((e as MessageEvent<string>).data) as GameView)
-    );
+    source.addEventListener('open', alive);
+    source.addEventListener('ping', alive);
+    source.addEventListener('state', (e) => {
+      alive();
+      setView(JSON.parse((e as MessageEvent<string>).data) as GameView);
+    });
     source.addEventListener('notice', (e) => {
+      alive();
       const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
       if (notice.type === 'vote-result') {
         const words = notice.words.map((w) => `«${w.toUpperCase()}»`).join(', ');
@@ -156,14 +164,26 @@ export const initGame = (): void => {
     });
   };
   connect();
-  // Mobile browsers kill background connections: reconnect when the tab is back
-  document.addEventListener('visibilitychange', () => {
+  /**
+   * After a locked screen or a network switch the connection is often dead while EventSource
+   * still says "open", and it would only notice after a TCP timeout. Silence longer than the
+   * server ping means the connection is gone: reconnect at once, the server sends the full state.
+   */
+  const SILENCE_MS = 15_000;
+  const checkConnection = () => {
     if (
-      document.visibilityState === 'visible' &&
-      (!source || source.readyState === EventSource.CLOSED)
+      !source ||
+      source.readyState === EventSource.CLOSED ||
+      Date.now() - lastEventAt > SILENCE_MS
     )
       connect();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkConnection();
   });
+  window.addEventListener('pageshow', checkConnection);
+  window.addEventListener('online', connect);
+  setInterval(checkConnection, 5_000);
 
   // ---------- actions ----------
 
@@ -346,14 +366,14 @@ export const initGame = (): void => {
         void submit();
         return;
       case 'vote-request':
-        void call('games/vote-request', {
-          addToDictionary: ui.addToDictionary,
-          placements: ui.draft,
-        });
+        void call('games/vote-request', { placements: ui.draft });
         return;
       case 'vote-yes':
       case 'vote-no':
-        void call('games/vote', { approve: action === 'vote-yes' });
+        void call('games/vote', {
+          addToDictionary: action === 'vote-yes' && ui.addToDictionary,
+          approve: action === 'vote-yes',
+        });
         return;
       case 'exchange-start':
         ui.draft = [];

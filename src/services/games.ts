@@ -31,7 +31,7 @@ type Entry = {
   timer: NodeJS.Timeout | null;
 };
 
-const HEARTBEAT_MS = 20_000;
+const HEARTBEAT_MS = 10_000;
 /** The computer always "thinks" at least this long, so its move doesn't appear instantly */
 const BOT_THINK_MS = 5_000;
 /** Search time budget per level: the easy bot doesn't need to look far */
@@ -77,8 +77,15 @@ export class GameService implements IGameService {
     return service;
   }
 
-  async castVote(id: string, userId: string, approve: boolean): Promise<VoteResult | null> {
-    const result = await this.run(id, (state, ctx) => castVote(state, userId, approve, ctx));
+  async castVote(
+    id: string,
+    userId: string,
+    approve: boolean,
+    addToDictionary: boolean
+  ): Promise<VoteResult | null> {
+    const result = await this.run(id, (state, ctx) =>
+      castVote(state, userId, approve, addToDictionary, ctx)
+    );
     if (result) await this.afterVote(id, result);
     return result;
   }

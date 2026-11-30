@@ -7,6 +7,16 @@ export const createLogger = (config: IConfig): ILogger =>
     level: config.logLevel,
     // Pretty output only for local development (pino-pretty is a dev dependency)
     ...(config.env === 'local'
-      ? { transport: { options: { colorize: true }, target: 'pino-pretty' } }
+      ? {
+          transport: {
+            options: {
+              colorize: true,
+              ignore: 'pid,hostname',
+              singleLine: true,
+              translateTime: 'SYS:HH:MM:ss.l',
+            },
+            target: 'pino-pretty',
+          },
+        }
       : {}),
   });
